@@ -14,34 +14,21 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow-x: hidden;
     }
-    #bg-canvas {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-    }
+    #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
     .glass {
-      background: rgba(17, 25, 52, 0.72);
+      background: rgba(17, 25, 52, 0.74);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(148, 163, 184, 0.16);
     }
-    .card-hover {
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-    }
+    .card-hover { transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; }
     .card-hover:hover {
       transform: translateY(-3px);
       border-color: rgba(129, 140, 248, 0.55);
       box-shadow: 0 14px 36px -10px rgba(79, 70, 229, 0.35);
     }
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-4px); }
-    }
-    @keyframes spinSlow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
+    @keyframes floatSlow { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .anim-float { animation: floatSlow 3.4s ease-in-out infinite; }
     .anim-spin { animation: spinSlow 14s linear infinite; transform-origin: center; }
     .star-btn { transition: transform 0.15s ease, color 0.15s ease; }
@@ -63,10 +50,9 @@
           <div class="text-[11px] uppercase tracking-widest text-indigo-300">Class 6th – 12th • Interactive</div>
         </div>
       </button>
-      <button onclick="toggleAdmin()" class="text-xs px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 flex items-center gap-1.5">
-        <span>Admin</span>
-        <span id="pending-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-400 text-slate-950">0</span>
-      </button>
+      <span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-semibold">
+        Free Learning Hub
+      </span>
     </header>
 
     <!-- Breadcrumb / Back Bar -->
@@ -81,26 +67,16 @@
     <main id="app"></main>
   </div>
 
-  <!-- Admin Approval Modal (Local Preview — Connected to Google Sheet in Step 3) -->
-  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass rounded-2xl max-w-lg w-full max-h-[82vh] flex flex-col overflow-hidden border border-indigo-400/30">
-      <div class="p-4 border-b border-white/10 flex items-center justify-between">
-        <div>
-          <h3 class="font-bold text-lg text-white">Review Approval Panel</h3>
-          <p class="text-xs text-slate-400">New learner reviews stay private until you approve them.</p>
-        </div>
-        <button onclick="toggleAdmin()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-sm">✕</button>
-      </div>
-      <div id="admin-list" class="p-4 overflow-y-auto space-y-3 text-sm"></div>
-    </div>
-  </div>
-
-  <!-- Real NCERT Chapters Register Here -->
   <script>
+    const REVIEW_API_URL = "https://script.google.com/macros/s/AKfycbyQMVRd74TWu2jf3V2_Ff2ugBUesoeF0zXUjjou7zVa5ZHjLnC5WSrxBPMfo9brY_TEHg/exec";
     window.NCERT_CHAPTERS = window.NCERT_CHAPTERS || {};
-  </script>
 
-  <script>
+    function esc(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
     // ---------- 1. INTERACTIVE FLOATING LEARNING BACKGROUND ----------
     (function initCanvas() {
       const canvas = document.getElementById("bg-canvas");
@@ -114,13 +90,10 @@
         h = canvas.height = window.innerHeight;
         const count = Math.min(34, Math.floor((w * h) / 28000) + 14);
         nodes = Array.from({ length: count }, () => ({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.45,
-          vy: (Math.random() - 0.5) * 0.45,
+          x: Math.random() * w, y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.45, vy: (Math.random() - 0.5) * 0.45,
           sym: symbols[Math.floor(Math.random() * symbols.length)],
-          size: 12 + Math.random() * 10,
-          isSym: Math.random() > 0.45
+          size: 12 + Math.random() * 10, isSym: Math.random() > 0.45
         }));
       }
       window.addEventListener("resize", resize);
@@ -142,32 +115,24 @@
           if (md < 130) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - md / 130) * 0.35})`;
-            ctx.moveTo(n.x, n.y);
-            ctx.lineTo(mouse.x, mouse.y);
-            ctx.stroke();
+            ctx.moveTo(n.x, n.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
           }
-
           for (let j = i + 1; j < nodes.length; j++) {
             const m = nodes[j];
             const d = Math.hypot(n.x - m.x, n.y - m.y);
             if (d < 120) {
               ctx.beginPath();
               ctx.strokeStyle = `rgba(129, 140, 248, ${(1 - d / 120) * 0.14})`;
-              ctx.moveTo(n.x, n.y);
-              ctx.lineTo(m.x, m.y);
-              ctx.stroke();
+              ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke();
             }
           }
-
           if (n.isSym) {
             ctx.font = `600 ${n.size}px system-ui`;
             ctx.fillStyle = "rgba(165, 180, 252, 0.22)";
             ctx.fillText(n.sym, n.x, n.y);
           } else {
-            ctx.beginPath();
-            ctx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
-            ctx.fill();
+            ctx.beginPath(); ctx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(56, 189, 248, 0.4)"; ctx.fill();
           }
         }
         requestAnimationFrame(draw);
@@ -187,59 +152,14 @@
     };
 
     const subjectSVGs = {
-      // Student looking through a microscope for Science
-      Science: `<svg viewBox="0 0 120 90" class="w-28 h-20">
-        <rect width="120" height="90" rx="16" fill="url(#sciBg)"/>
-        <defs><linearGradient id="sciBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#065f46"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
-        <!-- Student silhouette leaning toward microscope -->
-        <circle cx="34" cy="32" r="10" fill="#34d399"/>
-        <path d="M18 76 C18 52 28 45 44 48 L52 56 L42 64 L38 76 Z" fill="#10b981"/>
-        <!-- Microscope -->
-        <line x1="56" y1="30" x2="72" y2="54" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="54" cy="27" r="4" fill="#38bdf8"/>
-        <path d="M70 48 C84 52 84 68 70 72" fill="none" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
-        <rect x="52" y="72" width="38" height="6" rx="3" fill="#cbd5e1"/>
-        <line x1="58" y1="60" x2="74" y2="60" stroke="#38bdf8" stroke-width="3"/>
-        <!-- Floating glowing cell -->
-        <circle cx="98" cy="26" r="10" fill="#22d3ee" opacity="0.25" class="anim-float"/>
-        <circle cx="98" cy="26" r="4" fill="#67e8f9" class="anim-float"/>
-      </svg>`,
-      Mathematics: `<svg viewBox="0 0 120 90" class="w-28 h-20">
-        <rect width="120" height="90" rx="16" fill="url(#mathBg)"/>
-        <defs><linearGradient id="mathBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3730a3"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
-        <g class="anim-float">
-          <polygon points="42,18 66,32 66,58 42,72 18,58 18,32" fill="none" stroke="#818cf8" stroke-width="3"/>
-          <polyline points="18,32 42,45 66,32" fill="none" stroke="#c7d2fe" stroke-width="2"/>
-          <line x1="42" y1="45" x2="42" y2="72" stroke="#c7d2fe" stroke-width="2"/>
-        </g>
-        <text x="76" y="42" fill="#38bdf8" font-size="22" font-weight="bold">π</text>
-        <text x="82" y="68" fill="#f472b6" font-size="18" font-weight="bold">∑x</text>
-      </svg>`,
-      Physics: `<svg viewBox="0 0 120 90" class="w-28 h-20">
-        <rect width="120" height="90" rx="16" fill="#1e1b4b"/>
-        <polygon points="56,18 82,66 30,66" fill="none" stroke="#38bdf8" stroke-width="3"/>
-        <line x1="8" y1="48" x2="43" y2="42" stroke="#ffffff" stroke-width="3"/>
-        <line x1="69" y1="40" x2="110" y2="26" stroke="#f43f5e" stroke-width="3"/>
-        <line x1="72" y1="46" x2="110" y2="44" stroke="#facc15" stroke-width="3"/>
-        <line x1="75" y1="52" x2="110" y2="62" stroke="#22d3ee" stroke-width="3"/>
-      </svg>`,
-      Chemistry: `<svg viewBox="0 0 120 90" class="w-28 h-20">
-        <rect width="120" height="90" rx="16" fill="#3b0764"/>
-        <path d="M48 20 H64 V36 L80 68 A6 6 0 0 1 74 76 H38 A6 6 0 0 1 32 68 L48 36 Z" fill="none" stroke="#e879f9" stroke-width="3"/>
-        <path d="M39 60 H73 L76 69 A3 3 0 0 1 73 73 H39 A3 3 0 0 1 36 69 Z" fill="#c084fc" opacity="0.7"/>
-        <circle cx="52" cy="48" r="3" fill="#38bdf8" class="anim-float"/>
-        <circle cx="62" cy="38" r="4" fill="#f472b6" class="anim-float"/>
-      </svg>`,
-      Biology: `<svg viewBox="0 0 120 90" class="w-28 h-20">
-        <rect width="120" height="90" rx="16" fill="#064e3b"/>
-        <path d="M30 16 C65 30 30 60 65 74" fill="none" stroke="#34d399" stroke-width="3.5"/>
-        <path d="M65 16 C30 30 65 60 30 74" fill="none" stroke="#22d3ee" stroke-width="3.5"/>
-        <circle cx="94" cy="45" r="14" fill="#10b981" opacity="0.3" class="anim-float"/>
-        <circle cx="94" cy="45" r="5" fill="#6ee7b7" class="anim-float"/>
-      </svg>`
+      Science: `<svg viewBox="0 0 120 90" class="w-28 h-20"><defs><linearGradient id="sciBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#065f46"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="120" height="90" rx="16" fill="url(#sciBg)"/><circle cx="34" cy="32" r="10" fill="#34d399"/><path d="M18 76 C18 52 28 45 44 48 L52 56 L42 64 L38 76 Z" fill="#10b981"/><line x1="56" y1="30" x2="72" y2="54" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/><circle cx="54" cy="27" r="4" fill="#38bdf8"/><path d="M70 48 C84 52 84 68 70 72" fill="none" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/><rect x="52" y="72" width="38" height="6" rx="3" fill="#cbd5e1"/><line x1="58" y1="60" x2="74" y2="60" stroke="#38bdf8" stroke-width="3"/><circle cx="98" cy="26" r="10" fill="#22d3ee" opacity="0.25" class="anim-float"/><circle cx="98" cy="26" r="4" fill="#67e8f9" class="anim-float"/></svg>`,
+      Mathematics: `<svg viewBox="0 0 120 90" class="w-28 h-20"><defs><linearGradient id="mathBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3730a3"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="120" height="90" rx="16" fill="url(#mathBg)"/><g class="anim-float"><polygon points="42,18 66,32 66,58 42,72 18,58 18,32" fill="none" stroke="#818cf8" stroke-width="3"/><polyline points="18,32 42,45 66,32" fill="none" stroke="#c7d2fe" stroke-width="2"/><line x1="42" y1="45" x2="42" y2="72" stroke="#c7d2fe" stroke-width="2"/></g><text x="76" y="42" fill="#38bdf8" font-size="22" font-weight="bold">π</text><text x="82" y="68" fill="#f472b6" font-size="18" font-weight="bold">∑x</text></svg>`,
+      Physics: `<svg viewBox="0 0 120 90" class="w-28 h-20"><rect width="120" height="90" rx="16" fill="#1e1b4b"/><polygon points="56,18 82,66 30,66" fill="none" stroke="#38bdf8" stroke-width="3"/><line x1="8" y1="48" x2="43" y2="42" stroke="#ffffff" stroke-width="3"/><line x1="69" y1="40" x2="110" y2="26" stroke="#f43f5e" stroke-width="3"/><line x1="72" y1="46" x2="110" y2="44" stroke="#facc15" stroke-width="3"/><line x1="75" y1="52" x2="110" y2="62" stroke="#22d3ee" stroke-width="3"/></svg>`,
+      Chemistry: `<svg viewBox="0 0 120 90" class="w-28 h-20"><rect width="120" height="90" rx="16" fill="#3b0764"/><path d="M48 20 H64 V36 L80 68 A6 6 0 0 1 74 76 H38 A6 6 0 0 1 32 68 L48 36 Z" fill="none" stroke="#e879f9" stroke-width="3"/><path d="M39 60 H73 L76 69 A3 3 0 0 1 73 73 H39 A3 3 0 0 1 36 69 Z" fill="#c084fc" opacity="0.7"/><circle cx="52" cy="48" r="3" fill="#38bdf8" class="anim-float"/><circle cx="62" cy="38" r="4" fill="#f472b6" class="anim-float"/></svg>`,
+      Biology: `<svg viewBox="0 0 120 90" class="w-28 h-20"><rect width="120" height="90" rx="16" fill="#064e3b"/><path d="M30 16 C65 30 30 60 65 74" fill="none" stroke="#34d399" stroke-width="3.5"/><path d="M65 16 C30 30 65 60 30 74" fill="none" stroke="#22d3ee" stroke-width="3.5"/><circle cx="94" cy="45" r="14" fill="#10b981" opacity="0.3" class="anim-float"/><circle cx="94" cy="45" r="5" fill="#6ee7b7" class="anim-float"/></svg>`
     };
 
-    // ---------- 3. CLASSES, SUBJECTS & OFFICIAL CHAPTER STRUCTURE ----------
+    // ---------- 3. CLASSES & CHAPTER LISTS ----------
     const CLASSES = [
       { id: 6, label: "Class 6th", tag: "Foundation Explorer", accent: "from-emerald-500/20 to-cyan-500/10", subjects: ["Science", "Mathematics"] },
       { id: 7, label: "Class 7th", tag: "Core Concept Lab", accent: "from-sky-500/20 to-blue-500/10", subjects: ["Science", "Mathematics"] },
@@ -250,7 +170,6 @@
       { id: 12, label: "Class 12th", tag: "Board & Entrance Mastery", accent: "from-teal-500/20 to-emerald-500/10", subjects: ["Mathematics", "Physics", "Chemistry", "Biology"] }
     ];
 
-    // Verified Rationalized NCERT Chapters (more classes added directly from official PDFs)
     const CHAPTER_LISTS = {
       "9-Mathematics": [
         "Number Systems", "Polynomials", "Coordinate Geometry",
@@ -267,46 +186,53 @@
       ]
     };
 
-    // ---------- 4. NAVIGATION STATE ----------
-    let state = { view: "home", classId: null, subject: null, chapterIndex: null, selectedStar: 0, selectedTags: [] };
+    // ---------- 4. STATE, AUTO-CHAPTER LOADER & LIVE GOOGLE SHEET REVIEWS ----------
+    let state = { view: "home", classId: null, subject: null, chapterIndex: null, selectedStar: 0, selectedTags: [], loadingChapter: false };
+    let approvedReviews = [];
+    let reviewsLoaded = false;
+    let triedChapterFiles = {};
     let threeCleanup = null;
 
-    function goHome() {
-      state = { view: "home", classId: null, subject: null, chapterIndex: null, selectedStar: 0, selectedTags: [] };
-      render();
+    async function fetchApprovedReviews() {
+      try {
+        const res = await fetch(REVIEW_API_URL);
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.reviews)) {
+          approvedReviews = json.reviews;
+          reviewsLoaded = true;
+          if (state.view === "chapter") renderReviewsSection();
+        }
+      } catch (err) {
+        console.log("Review fetch skipped:", err);
+      }
     }
-    function openClass(id) {
-      state = { ...state, view: "subjects", classId: id, subject: null, chapterIndex: null };
-      render();
+
+    function loadChapterScript(chKey) {
+      if (window.NCERT_CHAPTERS[chKey] || triedChapterFiles[chKey]) return;
+      triedChapterFiles[chKey] = true;
+      state.loadingChapter = true;
+      const script = document.createElement("script");
+      script.src = `./chapters/${chKey}.js?v=${Date.now()}`;
+      script.onload = () => { state.loadingChapter = false; if (state.view === "chapter") render(); };
+      script.onerror = () => { state.loadingChapter = false; if (state.view === "chapter") render(); };
+      document.body.appendChild(script);
     }
-    function openSubject(sub) {
-      state = { ...state, view: "chapters", subject: sub, chapterIndex: null };
-      render();
-    }
+
+    function goHome() { state = { ...state, view: "home", classId: null, subject: null, chapterIndex: null }; render(); }
+    function openClass(id) { state = { ...state, view: "subjects", classId: id, subject: null, chapterIndex: null }; render(); }
+    function openSubject(sub) { state = { ...state, view: "chapters", subject: sub, chapterIndex: null }; render(); }
     function openChapter(idx) {
       state = { ...state, view: "chapter", chapterIndex: idx, selectedStar: 0, selectedTags: [] };
+      const chKey = `${state.classId}-${state.subject}-ch${idx + 1}`;
+      loadChapterScript(chKey);
       render();
+      fetchApprovedReviews();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function goBack() {
       if (state.view === "chapter") openSubject(state.subject);
       else if (state.view === "chapters") openClass(state.classId);
       else goHome();
-    }
-
-    // ---------- 5. REVIEWS (PRIVATE FIRST -> APPROVED PUBLIC) ----------
-    function getReviews() {
-      return JSON.parse(localStorage.getItem("ncert3d_reviews") || "[]");
-    }
-    function saveReviews(list) {
-      localStorage.setItem("ncert3d_reviews", JSON.stringify(list));
-      updatePendingBadge();
-    }
-    function updatePendingBadge() {
-      const pending = getReviews().filter(r => r.status === "Pending").length;
-      const badge = document.getElementById("pending-badge");
-      badge.textContent = pending;
-      badge.classList.toggle("hidden", pending === 0);
     }
 
     function setStar(n) {
@@ -332,82 +258,104 @@
       }
     }
 
-    function submitReview(chapterKey, chapterTitle) {
+    async function submitReview(chapterKey, chapterTitle) {
       if (state.selectedStar === 0) {
         alert("Please tap a star rating from 1 to 5 first!");
         return;
       }
+      const btn = document.getElementById("rev-submit-btn");
+      const msg = document.getElementById("review-msg");
       const name = (document.getElementById("rev-name").value || "Student").trim();
       const comment = (document.getElementById("rev-text").value || "").trim();
-      const reviews = getReviews();
-      reviews.unshift({
-        id: Date.now(),
-        chapterKey,
-        chapterTitle,
-        name,
-        stars: state.selectedStar,
-        tags: [...state.selectedTags],
-        comment,
-        status: "Pending",
-        date: new Date().toLocaleDateString()
-      });
-      saveReviews(reviews);
-      document.getElementById("review-msg").classList.remove("hidden");
-      document.getElementById("rev-text").value = "";
-      state.selectedStar = 0;
-      state.selectedTags = [];
-      setTimeout(() => render(), 1400);
+
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      msg.classList.add("hidden");
+
+      try {
+        await fetch(REVIEW_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            chapterKey, chapterTitle, name,
+            stars: state.selectedStar,
+            tags: state.selectedTags,
+            comment
+          })
+        });
+        msg.textContent = "✓ Thank you! Your rating & feedback were sent privately and will appear publicly once approved.";
+        msg.className = "text-xs text-emerald-300 font-medium";
+        document.getElementById("rev-text").value = "";
+        document.getElementById("rev-name").value = "";
+        state.selectedStar = 0;
+        state.selectedTags = [];
+        for (let i = 1; i <= 5; i++) {
+          const el = document.getElementById(`star-${i}`);
+          if (el) el.style.color = "#475569";
+        }
+        document.getElementById("star-label").textContent = "Tap a star (1 = Worst, 5 = Best)";
+        document.querySelectorAll(".tag-chip").forEach(b => {
+          b.classList.remove("bg-indigo-500", "text-white", "border-indigo-400");
+          b.classList.add("bg-white/5", "text-slate-300", "border-white/15");
+        });
+      } catch (err) {
+        msg.textContent = "Could not send right now. Please check your internet and try again.";
+        msg.className = "text-xs text-rose-300 font-medium";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Rating & Review";
+      }
     }
 
-    function toggleAdmin() {
-      const modal = document.getElementById("admin-modal");
-      modal.classList.toggle("hidden");
-      if (!modal.classList.contains("hidden")) renderAdminList();
-    }
-    function approveReview(id) {
-      const list = getReviews().map(r => r.id === id ? { ...r, status: "Approved" } : r);
-      saveReviews(list);
-      renderAdminList();
-      if (state.view === "chapter") render();
-    }
-    function deleteReview(id) {
-      saveReviews(getReviews().filter(r => r.id !== id));
-      renderAdminList();
-      if (state.view === "chapter") render();
-    }
-    function renderAdminList() {
-      const list = getReviews();
-      const box = document.getElementById("admin-list");
+    function renderReviewsSection() {
+      const box = document.getElementById("public-reviews-box");
+      const badge = document.getElementById("chapter-rating-badge");
+      if (!box) return;
+      const chKey = `${state.classId}-${state.subject}-ch${state.chapterIndex + 1}`;
+      const list = approvedReviews.filter(r => r.chapterKey === chKey);
+
+      if (badge) {
+        if (list.length) {
+          const avg = (list.reduce((a, b) => a + Number(b.stars || 5), 0) / list.length).toFixed(1);
+          badge.textContent = `★ ${avg} (${list.length} review${list.length > 1 ? "s" : ""})`;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+      }
+
       if (!list.length) {
-        box.innerHTML = `<p class="text-slate-400 text-center py-6">No reviews submitted yet. Open any chapter and submit a test review at the bottom!</p>`;
+        box.innerHTML = reviewsLoaded
+          ? `<p class="text-xs text-slate-400">No approved reviews for this chapter yet. Be the first to rate it!</p>`
+          : `<p class="text-xs text-slate-400">Loading learner reviews...</p>`;
         return;
       }
       box.innerHTML = list.map(r => `
-        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="font-semibold text-white">${r.name} • ${"★".repeat(r.stars)}</span>
-            <span class="text-[11px] px-2 py-0.5 rounded-full ${r.status === "Approved" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">${r.status}</span>
+        <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-white">${esc(r.name)}</span>
+            <span class="text-amber-400 text-xs">${"★".repeat(Math.min(5, Math.max(1, Number(r.stars) || 5)))}</span>
           </div>
-          <div class="text-xs text-indigo-300">${r.chapterTitle}</div>
-          ${r.tags.length ? `<div class="text-xs text-cyan-300">Suggestions: ${r.tags.join(", ")}</div>` : ""}
-          ${r.comment ? `<p class="text-slate-200">${r.comment}</p>` : ""}
-          <div class="flex gap-2 pt-1">
-            ${r.status !== "Approved" ? `<button onclick="approveReview(${r.id})" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs">Approve Public</button>` : ""}
-            <button onclick="deleteReview(${r.id})" class="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs">Delete</button>
-          </div>
+          ${r.tags && r.tags.length ? `<div class="text-[11px] text-cyan-300 mt-1">${r.tags.map(esc).join(" • ")}</div>` : ""}
+          ${r.comment ? `<p class="text-slate-200 text-xs mt-1.5 leading-relaxed">${esc(r.comment)}</p>` : ""}
+          ${r.date ? `<div class="text-[10px] text-slate-500 mt-1.5">${esc(r.date)}</div>` : ""}
         </div>
       `).join("");
     }
-    // ---------- 6. INTERACTIVE 3D VIEWER ENGINE ----------
-    function mount3D(containerId, mode) {
+
+    // ---------- 5. INTERACTIVE 3D VIEWER ENGINE ----------
+    function mount3D(containerId, mode, customInit) {
       if (threeCleanup) { threeCleanup(); threeCleanup = null; }
       const el = document.getElementById(containerId);
       if (!el || typeof THREE === "undefined") return;
+      if (typeof customInit === "function") {
+        threeCleanup = customInit(el, THREE) || null;
+        return;
+      }
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 0.1, 100);
       camera.position.z = 4.2;
-
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(el.clientWidth, el.clientHeight);
       el.innerHTML = "";
@@ -419,7 +367,6 @@
 
       const group = new THREE.Group();
       if (mode === "Science" || mode === "Chemistry" || mode === "Physics") {
-        // 3D Interactive Atom Model
         const nucleus = new THREE.Mesh(
           new THREE.SphereGeometry(0.5, 32, 32),
           new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.25, metalness: 0.4 })
@@ -430,12 +377,10 @@
             new THREE.TorusGeometry(1.45, 0.03, 16, 80),
             new THREE.MeshBasicMaterial({ color: [0x38bdf8, 0xf472b6, 0x34d399][idx] })
           );
-          ring.rotation.x = Math.PI / 2.5;
-          ring.rotation.y = rot;
+          ring.rotation.x = Math.PI / 2.5; ring.rotation.y = rot;
           group.add(ring);
         });
       } else {
-        // 3D Interactive Geometric Solid
         const geo = new THREE.IcosahedronGeometry(1.3, 0);
         const solid = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x6366f1, transparent: true, opacity: 0.75, flatShading: true }));
         const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true }));
@@ -447,12 +392,10 @@
       const start = (x, y) => { dragging = true; px = x; py = y; };
       const move = (x, y) => {
         if (!dragging) return;
-        group.rotation.y += (x - px) * 0.012;
-        group.rotation.x += (y - py) * 0.012;
+        group.rotation.y += (x - px) * 0.012; group.rotation.x += (y - py) * 0.012;
         px = x; py = y;
       };
       const end = () => { dragging = false; };
-
       renderer.domElement.addEventListener("mousedown", e => start(e.clientX, e.clientY));
       window.addEventListener("mousemove", e => move(e.clientX, e.clientY));
       window.addEventListener("mouseup", end);
@@ -469,9 +412,8 @@
       threeCleanup = () => { cancelAnimationFrame(animId); renderer.dispose(); };
     }
 
-    // ---------- 7. MAIN PAGE RENDERER ----------
+    // ---------- 6. MAIN PAGE RENDERER ----------
     function render() {
-      updatePendingBadge();
       const app = document.getElementById("app");
       const navBar = document.getElementById("nav-bar");
       const bc = document.getElementById("breadcrumb");
@@ -519,7 +461,8 @@
           </section>
         `;
         return;
-      }
+        }
+
       const cls = CLASSES.find(c => c.id === state.classId);
       navBar.classList.remove("hidden");
 
@@ -553,26 +496,20 @@
           <p class="text-slate-300 text-sm mb-6">Select a chapter to view exercise-wise NCERT solutions & 3D visuals.</p>
           ${chapters.length ? `
             <div class="space-y-3">
-              ${chapters.map((ch, idx) => {
-                const chKey = `${listKey}-ch${idx + 1}`;
-                const hasData = !!window.NCERT_CHAPTERS[chKey];
-                return `
-                  <button onclick="openChapter(${idx})" class="w-full glass card-hover rounded-2xl p-4 flex items-center justify-between gap-4 text-left">
-                    <div class="flex items-center gap-3.5">
-                      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center font-extrabold text-white shrink-0">
-                        ${idx + 1}
-                      </div>
-                      <div>
-                        <div class="font-bold text-white text-base sm:text-lg">Chapter ${idx + 1}: ${ch}</div>
-                        <div class="text-xs ${hasData ? "text-emerald-300" : "text-slate-400"}">
-                          ${hasData ? "✓ Complete NCERT Solutions + 3D Live" : "Ready for official NCERT chapter file"}
-                        </div>
-                      </div>
+              ${chapters.map((ch, idx) => `
+                <button onclick="openChapter(${idx})" class="w-full glass card-hover rounded-2xl p-4 flex items-center justify-between gap-4 text-left">
+                  <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center font-extrabold text-white shrink-0">
+                      ${idx + 1}
                     </div>
-                    <span class="text-slate-300 text-lg">›</span>
-                  </button>
-                `;
-              }).join("")}
+                    <div>
+                      <div class="font-bold text-white text-base sm:text-lg">Chapter ${idx + 1}: ${ch}</div>
+                      <div class="text-xs text-indigo-300">Open solutions, 3D visual & learner reviews →</div>
+                    </div>
+                  </div>
+                  <span class="text-slate-300 text-lg">›</span>
+                </button>
+              `).join("")}
             </div>
           ` : `
             <div class="glass rounded-2xl p-6 text-center space-y-2">
@@ -583,41 +520,38 @@
         `;
         return;
       }
+
       if (state.view === "chapter") {
         const chNum = state.chapterIndex + 1;
         const chName = chapters[state.chapterIndex];
         const chKey = `${listKey}-ch${chNum}`;
         const chData = window.NCERT_CHAPTERS[chKey];
-        const approvedReviews = getReviews().filter(r => r.chapterKey === chKey && r.status === "Approved");
-        const avgStars = approvedReviews.length
-          ? (approvedReviews.reduce((a, b) => a + b.stars, 0) / approvedReviews.length).toFixed(1)
-          : null;
 
         bc.textContent = `${cls.label} › ${state.subject} › Ch ${chNum}`;
         app.innerHTML = `
           <div class="glass rounded-2xl p-5 sm:p-6 mb-6">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200">${cls.label} • ${state.subject}</span>
-              ${avgStars ? `<span class="text-xs font-bold text-amber-300">★ ${avgStars} (${approvedReviews.length} reviews)</span>` : ""}
+              <span id="chapter-rating-badge" class="hidden text-xs font-bold text-amber-300"></span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Chapter ${chNum}: ${chName}</h1>
           </div>
 
-          <!-- Interactive 3D Visual Area -->
           <div class="glass rounded-2xl p-4 mb-6">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-sm font-bold text-cyan-300">Interactive 3D Visual Lab</span>
+              <span class="text-sm font-bold text-cyan-300">${chData && chData.visualTitle ? chData.visualTitle : "Interactive 3D Visual Lab"}</span>
               <span class="text-[11px] text-slate-400">Drag with finger/mouse to rotate</span>
             </div>
             <div id="three-box" class="w-full h-56 rounded-xl bg-slate-950/60 border border-white/10"></div>
           </div>
 
-          <!-- Exercise Solutions Container -->
           <div class="space-y-4 mb-8">
-            ${chData ? chData.html : `
+            ${state.loadingChapter ? `
+              <div class="glass rounded-2xl p-6 text-center text-sm text-indigo-200">Loading chapter solutions...</div>
+            ` : chData ? chData.html : `
               <div class="glass rounded-2xl p-6 border-indigo-400/30 text-center space-y-2">
                 <div class="text-lg font-bold text-white">Official NCERT Exercises Ready to Load</div>
-                <p class="text-sm text-slate-300">To guarantee 100% accuracy, every exercise and step-by-step solution for <strong>${chName}</strong> will be imported directly from the official NCERT PDF in the next step.</p>
+                <p class="text-sm text-slate-300">Every exercise and step-by-step solution for <strong>${chName}</strong> will appear here automatically once we add its chapter file.</p>
               </div>
             `}
           </div>
@@ -626,7 +560,7 @@
           <section class="glass rounded-2xl p-5 sm:p-6 border border-indigo-400/25 space-y-4">
             <div>
               <h3 class="text-lg font-bold text-white">Rate This Chapter & Share Your Ideas</h3>
-              <p class="text-xs text-slate-300 mt-0.5">How helpful were the solutions and visuals? Your feedback helps make this chapter better.</p>
+              <p class="text-xs text-slate-300 mt-0.5">How helpful were the solutions and visuals? Your ideas help improve this chapter.</p>
             </div>
 
             <div>
@@ -637,10 +571,10 @@
             </div>
 
             <div>
-              <div class="text-xs font-semibold text-slate-200 mb-2">How can we improve this chapter? (Optional)</div>
+            <div class="text-xs font-semibold text-slate-200 mb-2">How can we improve this chapter? (Optional)</div>
               <div class="flex flex-wrap gap-2">
                 ${["More 3D visuals", "Simpler steps", "Add extra examples", "Found a mistake", "Loved it!"].map(tag => `
-                  <button type="button" onclick="toggleTag(this, '${tag}')" class="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-slate-300 hover:bg-white/10">${tag}</button>
+                  <button type="button" onclick="toggleTag(this, '${tag}')" class="tag-chip text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-slate-300 hover:bg-white/10">${tag}</button>
                 `).join("")}
               </div>
             </div>
@@ -648,35 +582,24 @@
             <div class="space-y-3">
               <input id="rev-name" type="text" placeholder="Your Name (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400" />
               <textarea id="rev-text" rows="3" placeholder="Write your review, ideas, or suggestions for this chapter..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400"></textarea>
-              <button onclick="submitReview('${chKey}', '${cls.label} ${state.subject} — Ch ${chNum}: ${chName.replace(/'/g, "")}')" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:opacity-95 text-white font-bold text-sm shadow-lg">
+              <button id="rev-submit-btn" onclick="submitReview('${chKey}', '${cls.label} ${state.subject} — Ch ${chNum}: ${chName.replace(/'/g, "")}')" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:opacity-95 text-white font-bold text-sm shadow-lg">
                 Submit Rating & Review
               </button>
-              <div id="review-msg" class="hidden text-xs text-emerald-300 font-medium">
-                ✓ Thank you! Your review was sent privately and will appear publicly once approved.
-              </div>
+              <div id="review-msg" class="hidden"></div>
             </div>
 
-            ${approvedReviews.length ? `
-              <div class="pt-4 border-t border-white/10 space-y-3">
-                <div class="text-sm font-bold text-white">Approved Learner Reviews</div>
-                ${approvedReviews.map(r => `
-                  <div class="p-3 rounded-xl bg-white/5 border border-white/10 text-sm">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-white">${r.name}</span>
-                      <span class="text-amber-400 text-xs">${"★".repeat(r.stars)}</span>
-                    </div>
-                    ${r.tags.length ? `<div class="text-[11px] text-cyan-300 mt-1">${r.tags.join(" • ")}</div>` : ""}
-                    ${r.comment ? `<p class="text-slate-300 text-xs mt-1">${r.comment}</p>` : ""}
-                  </div>
-                `).join("")}
-              </div>
-            ` : ""}
+            <div class="pt-4 border-t border-white/10 space-y-3">
+              <div class="text-sm font-bold text-white">Approved Learner Reviews</div>
+              <div id="public-reviews-box" class="space-y-2.5"></div>
+            </div>
           </section>
         `;
-        mount3D("three-box", state.subject);
+        mount3D("three-box", state.subject, chData && chData.init3D);
+        renderReviewsSection();
       }
     }
 
+    fetchApprovedReviews();
     render();
   </script>
 </body>
