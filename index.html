@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NCERT 3D Solutions — Interactive Visual Learning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at top, #131b3a 0%, #070b1a 60%, #040610 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .glass {
+      background: rgba(17, 25, 52, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .card-hover {
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(129, 140, 248, 0.55);
+      box-shadow: 0 14px 36px -10px rgba(79, 70, 229, 0.35);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .anim-float { animation: floatSlow 3.4s ease-in-out infinite; }
+    .anim-spin { animation: spinSlow 14s linear infinite; transform-origin: center; }
+    .star-btn { transition: transform 0.15s ease, color 0.15s ease; }
+    .star-btn:hover { transform: scale(1.2); }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="relative z-10 max-w-4xl mx-auto px-4 pb-16">
+    <!-- Top Header -->
+    <header class="sticky top-3 z-30 glass rounded-2xl px-4 py-3 mt-3 mb-6 flex items-center justify-between shadow-lg">
+      <button onclick="goHome()" class="flex items-center gap-3 text-left">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center shadow-md font-extrabold text-white text-lg">
+          3D
+        </div>
+        <div>
+          <div class="font-bold text-base sm:text-lg leading-tight tracking-tight text-white">NCERT 3D Solutions</div>
+          <div class="text-[11px] uppercase tracking-widest text-indigo-300">Class 6th – 12th • Interactive</div>
+        </div>
+      </button>
+      <button onclick="toggleAdmin()" class="text-xs px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 flex items-center gap-1.5">
+        <span>Admin</span>
+        <span id="pending-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-400 text-slate-950">0</span>
+      </button>
+    </header>
+
+    <!-- Breadcrumb / Back Bar -->
+    <div id="nav-bar" class="hidden mb-5 flex items-center gap-2 text-sm">
+      <button onclick="goBack()" class="px-3 py-1.5 rounded-xl glass hover:bg-white/10 text-indigo-200 font-medium">
+        ← Back
+      </button>
+      <div id="breadcrumb" class="text-slate-300 truncate"></div>
+    </div>
+
+    <!-- Main Dynamic View -->
+    <main id="app"></main>
+  </div>
+
+  <!-- Admin Approval Modal (Local Preview — Connected to Google Sheet in Step 3) -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full max-h-[82vh] flex flex-col overflow-hidden border border-indigo-400/30">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg text-white">Review Approval Panel</h3>
+          <p class="text-xs text-slate-400">New learner reviews stay private until you approve them.</p>
+        </div>
+        <button onclick="toggleAdmin()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-sm">✕</button>
+      </div>
+      <div id="admin-list" class="p-4 overflow-y-auto space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Real NCERT Chapters Register Here -->
+  <script>
+    window.NCERT_CHAPTERS = window.NCERT_CHAPTERS || {};
+  </script>
+
+  <script>
+    // ---------- 1. INTERACTIVE FLOATING LEARNING BACKGROUND ----------
+    (function initCanvas() {
+      const canvas = document.getElementById("bg-canvas");
+      const ctx = canvas.getContext("2d");
+      const symbols = ["π", "∑", "∫", "√", "Δ", "∞", "θ", "H₂O", "E=mc²", "α", "β"];
+      let w, h, nodes = [];
+      const mouse = { x: -999, y: -999 };
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        const count = Math.min(34, Math.floor((w * h) / 28000) + 14);
+        nodes = Array.from({ length: count }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          sym: symbols[Math.floor(Math.random() * symbols.length)],
+          size: 12 + Math.random() * 10,
+          isSym: Math.random() > 0.45
+        }));
+      }
+      window.addEventListener("resize", resize);
+      window.addEventListener("mousemove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+      window.addEventListener("touchmove", e => {
+        if (e.touches[0]) { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }
+      }, { passive: true });
+      resize();
+
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.x += n.vx; n.y += n.vy;
+          if (n.x < 0 || n.x > w) n.vx *= -1;
+          if (n.y < 0 || n.y > h) n.vy *= -1;
+
+          const md = Math.hypot(n.x - mouse.x, n.y - mouse.y);
+          if (md < 130) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - md / 130) * 0.35})`;
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(mouse.x, mouse.y);
+            ctx.stroke();
+          }
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const m = nodes[j];
+            const d = Math.hypot(n.x - m.x, n.y - m.y);
+            if (d < 120) {
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(129, 140, 248, ${(1 - d / 120) * 0.14})`;
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.stroke();
+            }
+          }
+
+          if (n.isSym) {
+            ctx.font = `600 ${n.size}px system-ui`;
+            ctx.fillStyle = "rgba(165, 180, 252, 0.22)";
+            ctx.fillText(n.sym, n.x, n.y);
+          } else {
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    // ---------- 2. CUSTOM ILLUSTRATED SVGs FOR CLASSES & SUBJECTS ----------
+    const classSVGs = {
+      6: `<svg viewBox="0 0 80 80" class="w-16 h-16"><defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><rect width="80" height="80" rx="20" fill="url(#g6)" opacity="0.22"/><path d="M40 58 V36" stroke="#34d399" stroke-width="4" stroke-linecap="round"/><path class="anim-float" d="M40 38 C24 36 22 20 38 22 C40 28 40 34 40 38Z" fill="#34d399"/><path class="anim-float" d="M40 42 C56 40 58 24 42 26 C40 32 40 38 40 42Z" fill="#22d3ee"/><circle cx="40" cy="60" r="5" fill="#6ee7b7" opacity="0.5"/></svg>`,
+      7: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#0ea5e9" opacity="0.22"/><polygon points="40,16 62,56 18,56" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linejoin="round"/><line x1="8" y1="42" x2="29" y2="38" stroke="#f8fafc" stroke-width="2.5"/><line x1="51" y1="36" x2="72" y2="28" stroke="#f43f5e" stroke-width="2.5"/><line x1="52" y1="40" x2="72" y2="38" stroke="#facc15" stroke-width="2.5"/><line x1="53" y1="44" x2="72" y2="48" stroke="#38bdf8" stroke-width="2.5"/></svg>`,
+      8: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#3b82f6" opacity="0.22"/><g class="anim-float"><line x1="22" y1="54" x2="56" y2="28" stroke="#93c5fd" stroke-width="8" stroke-linecap="round"/><circle cx="60" cy="24" r="5" fill="#facc15"/></g><line x1="38" y1="43" x2="28" y2="64" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/><line x1="38" y1="43" x2="48" y2="64" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/></svg>`,
+      9: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#8b5cf6" opacity="0.22"/><g class="anim-spin"><ellipse cx="40" cy="40" rx="26" ry="10" fill="none" stroke="#a78bfa" stroke-width="2.2"/><ellipse cx="40" cy="40" rx="26" ry="10" fill="none" stroke="#38bdf8" stroke-width="2.2" transform="rotate(60 40 40)"/><ellipse cx="40" cy="40" rx="26" ry="10" fill="none" stroke="#f472b6" stroke-width="2.2" transform="rotate(120 40 40)"/></g><circle cx="40" cy="40" r="6" fill="#c084fc"/></svg>`,
+      10: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#ec4899" opacity="0.22"/><path class="anim-float" d="M26 18 C54 28 26 52 54 62" fill="none" stroke="#f472b6" stroke-width="3.5" stroke-linecap="round"/><path class="anim-float" d="M54 18 C26 28 54 52 26 62" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><line x1="32" y1="26" x2="48" y2="26" stroke="#fbcfe8" stroke-width="2"/><line x1="32" y1="40" x2="48" y2="40" stroke="#fbcfe8" stroke-width="2"/><line x1="32" y1="54" x2="48" y2="54" stroke="#fbcfe8" stroke-width="2"/></svg>`,
+      11: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#f59e0b" opacity="0.22"/><path d="M14 48 Q27 16 40 48 T66 48" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/><line x1="14" y1="58" x2="66" y2="58" stroke="#94a3b8" stroke-width="2"/><line x1="20" y1="20" x2="20" y2="64" stroke="#94a3b8" stroke-width="2"/><circle cx="40" cy="30" r="4.5" fill="#fb7185" class="anim-float"/></svg>`,
+      12: `<svg viewBox="0 0 80 80" class="w-16 h-16"><rect width="80" height="80" rx="20" fill="#14b8a6" opacity="0.22"/><g class="anim-float"><polygon points="40,14 62,27 62,53 40,66 18,53 18,27" fill="none" stroke="#2dd4bf" stroke-width="3"/><polyline points="18,27 40,40 62,27" fill="none" stroke="#5eead4" stroke-width="2.5"/><line x1="40" y1="40" x2="40" y2="66" stroke="#5eead4" stroke-width="2.5"/></g></svg>`
+    };
+
+    const subjectSVGs = {
+      // Student looking through a microscope for Science
+      Science: `<svg viewBox="0 0 120 90" class="w-28 h-20">
+        <rect width="120" height="90" rx="16" fill="url(#sciBg)"/>
+        <defs><linearGradient id="sciBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#065f46"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+        <!-- Student silhouette leaning toward microscope -->
+        <circle cx="34" cy="32" r="10" fill="#34d399"/>
+        <path d="M18 76 C18 52 28 45 44 48 L52 56 L42 64 L38 76 Z" fill="#10b981"/>
+        <!-- Microscope -->
+        <line x1="56" y1="30" x2="72" y2="54" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="54" cy="27" r="4" fill="#38bdf8"/>
+        <path d="M70 48 C84 52 84 68 70 72" fill="none" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+        <rect x="52" y="72" width="38" height="6" rx="3" fill="#cbd5e1"/>
+        <line x1="58" y1="60" x2="74" y2="60" stroke="#38bdf8" stroke-width="3"/>
+        <!-- Floating glowing cell -->
+        <circle cx="98" cy="26" r="10" fill="#22d3ee" opacity="0.25" class="anim-float"/>
+        <circle cx="98" cy="26" r="4" fill="#67e8f9" class="anim-float"/>
+      </svg>`,
+      Mathematics: `<svg viewBox="0 0 120 90" class="w-28 h-20">
+        <rect width="120" height="90" rx="16" fill="url(#mathBg)"/>
+        <defs><linearGradient id="mathBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3730a3"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+        <g class="anim-float">
+          <polygon points="42,18 66,32 66,58 42,72 18,58 18,32" fill="none" stroke="#818cf8" stroke-width="3"/>
+          <polyline points="18,32 42,45 66,32" fill="none" stroke="#c7d2fe" stroke-width="2"/>
+          <line x1="42" y1="45" x2="42" y2="72" stroke="#c7d2fe" stroke-width="2"/>
+        </g>
+        <text x="76" y="42" fill="#38bdf8" font-size="22" font-weight="bold">π</text>
+        <text x="82" y="68" fill="#f472b6" font-size="18" font-weight="bold">∑x</text>
+      </svg>`,
+      Physics: `<svg viewBox="0 0 120 90" class="w-28 h-20">
+        <rect width="120" height="90" rx="16" fill="#1e1b4b"/>
+        <polygon points="56,18 82,66 30,66" fill="none" stroke="#38bdf8" stroke-width="3"/>
+        <line x1="8" y1="48" x2="43" y2="42" stroke="#ffffff" stroke-width="3"/>
+        <line x1="69" y1="40" x2="110" y2="26" stroke="#f43f5e" stroke-width="3"/>
+        <line x1="72" y1="46" x2="110" y2="44" stroke="#facc15" stroke-width="3"/>
+        <line x1="75" y1="52" x2="110" y2="62" stroke="#22d3ee" stroke-width="3"/>
+      </svg>`,
+      Chemistry: `<svg viewBox="0 0 120 90" class="w-28 h-20">
+        <rect width="120" height="90" rx="16" fill="#3b0764"/>
+        <path d="M48 20 H64 V36 L80 68 A6 6 0 0 1 74 76 H38 A6 6 0 0 1 32 68 L48 36 Z" fill="none" stroke="#e879f9" stroke-width="3"/>
+        <path d="M39 60 H73 L76 69 A3 3 0 0 1 73 73 H39 A3 3 0 0 1 36 69 Z" fill="#c084fc" opacity="0.7"/>
+        <circle cx="52" cy="48" r="3" fill="#38bdf8" class="anim-float"/>
+        <circle cx="62" cy="38" r="4" fill="#f472b6" class="anim-float"/>
+      </svg>`,
+      Biology: `<svg viewBox="0 0 120 90" class="w-28 h-20">
+        <rect width="120" height="90" rx="16" fill="#064e3b"/>
+        <path d="M30 16 C65 30 30 60 65 74" fill="none" stroke="#34d399" stroke-width="3.5"/>
+        <path d="M65 16 C30 30 65 60 30 74" fill="none" stroke="#22d3ee" stroke-width="3.5"/>
+        <circle cx="94" cy="45" r="14" fill="#10b981" opacity="0.3" class="anim-float"/>
+        <circle cx="94" cy="45" r="5" fill="#6ee7b7" class="anim-float"/>
+      </svg>`
+    };
+
+    // ---------- 3. CLASSES, SUBJECTS & OFFICIAL CHAPTER STRUCTURE ----------
+    const CLASSES = [
+      { id: 6, label: "Class 6th", tag: "Foundation Explorer", accent: "from-emerald-500/20 to-cyan-500/10", subjects: ["Science", "Mathematics"] },
+      { id: 7, label: "Class 7th", tag: "Core Concept Lab", accent: "from-sky-500/20 to-blue-500/10", subjects: ["Science", "Mathematics"] },
+      { id: 8, label: "Class 8th", tag: "Pre-Secondary Discovery", accent: "from-blue-500/20 to-indigo-500/10", subjects: ["Science", "Mathematics"] },
+      { id: 9, label: "Class 9th", tag: "High School Visual Mastery", accent: "from-violet-500/20 to-purple-500/10", subjects: ["Science", "Mathematics"] },
+      { id: 10, label: "Class 10th", tag: "Board Exam 3D Prep", accent: "from-fuchsia-500/20 to-rose-500/10", subjects: ["Science", "Mathematics"] },
+      { id: 11, label: "Class 11th", tag: "Senior Secondary Science", accent: "from-amber-500/20 to-orange-500/10", subjects: ["Mathematics", "Physics", "Chemistry", "Biology"] },
+      { id: 12, label: "Class 12th", tag: "Board & Entrance Mastery", accent: "from-teal-500/20 to-emerald-500/10", subjects: ["Mathematics", "Physics", "Chemistry", "Biology"] }
+    ];
+
+    // Verified Rationalized NCERT Chapters (more classes added directly from official PDFs)
+    const CHAPTER_LISTS = {
+      "9-Mathematics": [
+        "Number Systems", "Polynomials", "Coordinate Geometry",
+        "Linear Equations in Two Variables", "Introduction to Euclid's Geometry",
+        "Lines and Angles", "Triangles", "Quadrilaterals",
+        "Circles", "Heron's Formula", "Surface Areas and Volumes", "Statistics"
+      ],
+      "9-Science": [
+        "Matter in Our Surroundings", "Is Matter Around Us Pure?",
+        "Atoms and Molecules", "Structure of the Atom",
+        "The Fundamental Unit of Life", "Tissues",
+        "Motion", "Force and Laws of Motion", "Gravitation",
+        "Work and Energy", "Sound", "Improvement in Food Resources"
+      ]
+    };
+
+    // ---------- 4. NAVIGATION STATE ----------
+    let state = { view: "home", classId: null, subject: null, chapterIndex: null, selectedStar: 0, selectedTags: [] };
+    let threeCleanup = null;
+
+    function goHome() {
+      state = { view: "home", classId: null, subject: null, chapterIndex: null, selectedStar: 0, selectedTags: [] };
+      render();
+    }
+    function openClass(id) {
+      state = { ...state, view: "subjects", classId: id, subject: null, chapterIndex: null };
+      render();
+    }
+    function openSubject(sub) {
+      state = { ...state, view: "chapters", subject: sub, chapterIndex: null };
+      render();
+    }
+    function openChapter(idx) {
+      state = { ...state, view: "chapter", chapterIndex: idx, selectedStar: 0, selectedTags: [] };
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function goBack() {
+      if (state.view === "chapter") openSubject(state.subject);
+      else if (state.view === "chapters") openClass(state.classId);
+      else goHome();
+    }
+
+    // ---------- 5. REVIEWS (PRIVATE FIRST -> APPROVED PUBLIC) ----------
+    function getReviews() {
+      return JSON.parse(localStorage.getItem("ncert3d_reviews") || "[]");
+    }
+    function saveReviews(list) {
+      localStorage.setItem("ncert3d_reviews", JSON.stringify(list));
+      updatePendingBadge();
+    }
+    function updatePendingBadge() {
+      const pending = getReviews().filter(r => r.status === "Pending").length;
+      const badge = document.getElementById("pending-badge");
+      badge.textContent = pending;
+      badge.classList.toggle("hidden", pending === 0);
+    }
+
+    function setStar(n) {
+      state.selectedStar = n;
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`star-${i}`);
+        if (el) el.style.color = i <= n ? "#facc15" : "#475569";
+      }
+      const labels = ["", "1/5 — Needs major improvement", "2/5 — Could be clearer", "3/5 — Good, needs more visuals", "4/5 — Very helpful!", "5/5 — Best explanation!"];
+      const lbl = document.getElementById("star-label");
+      if (lbl) lbl.textContent = labels[n];
+    }
+
+    function toggleTag(btn, tag) {
+      if (state.selectedTags.includes(tag)) {
+        state.selectedTags = state.selectedTags.filter(t => t !== tag);
+        btn.classList.remove("bg-indigo-500", "text-white", "border-indigo-400");
+        btn.classList.add("bg-white/5", "text-slate-300", "border-white/15");
+      } else {
+        state.selectedTags.push(tag);
+        btn.classList.add("bg-indigo-500", "text-white", "border-indigo-400");
+        btn.classList.remove("bg-white/5", "text-slate-300", "border-white/15");
+      }
+    }
+
+    function submitReview(chapterKey, chapterTitle) {
+      if (state.selectedStar === 0) {
+        alert("Please tap a star rating from 1 to 5 first!");
+        return;
+      }
+      const name = (document.getElementById("rev-name").value || "Student").trim();
+      const comment = (document.getElementById("rev-text").value || "").trim();
+      const reviews = getReviews();
+      reviews.unshift({
+        id: Date.now(),
+        chapterKey,
+        chapterTitle,
+        name,
+        stars: state.selectedStar,
+        tags: [...state.selectedTags],
+        comment,
+        status: "Pending",
+        date: new Date().toLocaleDateString()
+      });
+      saveReviews(reviews);
+      document.getElementById("review-msg").classList.remove("hidden");
+      document.getElementById("rev-text").value = "";
+      state.selectedStar = 0;
+      state.selectedTags =
