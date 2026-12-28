@@ -355,4 +355,329 @@
       document.getElementById("review-msg").classList.remove("hidden");
       document.getElementById("rev-text").value = "";
       state.selectedStar = 0;
-      state.selectedTags =
+      state.selectedTags = [];
+      setTimeout(() => render(), 1400);
+    }
+
+    function toggleAdmin() {
+      const modal = document.getElementById("admin-modal");
+      modal.classList.toggle("hidden");
+      if (!modal.classList.contains("hidden")) renderAdminList();
+    }
+    function approveReview(id) {
+      const list = getReviews().map(r => r.id === id ? { ...r, status: "Approved" } : r);
+      saveReviews(list);
+      renderAdminList();
+      if (state.view === "chapter") render();
+    }
+    function deleteReview(id) {
+      saveReviews(getReviews().filter(r => r.id !== id));
+      renderAdminList();
+      if (state.view === "chapter") render();
+    }
+    function renderAdminList() {
+      const list = getReviews();
+      const box = document.getElementById("admin-list");
+      if (!list.length) {
+        box.innerHTML = `<p class="text-slate-400 text-center py-6">No reviews submitted yet. Open any chapter and submit a test review at the bottom!</p>`;
+        return;
+      }
+      box.innerHTML = list.map(r => `
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-white">${r.name} • ${"★".repeat(r.stars)}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full ${r.status === "Approved" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">${r.status}</span>
+          </div>
+          <div class="text-xs text-indigo-300">${r.chapterTitle}</div>
+          ${r.tags.length ? `<div class="text-xs text-cyan-300">Suggestions: ${r.tags.join(", ")}</div>` : ""}
+          ${r.comment ? `<p class="text-slate-200">${r.comment}</p>` : ""}
+          <div class="flex gap-2 pt-1">
+            ${r.status !== "Approved" ? `<button onclick="approveReview(${r.id})" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs">Approve Public</button>` : ""}
+            <button onclick="deleteReview(${r.id})" class="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    // ---------- 6. INTERACTIVE 3D VIEWER ENGINE ----------
+    function mount3D(containerId, mode) {
+      if (threeCleanup) { threeCleanup(); threeCleanup = null; }
+      const el = document.getElementById(containerId);
+      if (!el || typeof THREE === "undefined") return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 0.1, 100);
+      camera.position.z = 4.2;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      el.innerHTML = "";
+      el.appendChild(renderer.domElement);
+
+      const light1 = new THREE.PointLight(0x38bdf8, 2.2, 20);
+      light1.position.set(4, 4, 5);
+      scene.add(light1, new THREE.AmbientLight(0xffffff, 0.7));
+
+      const group = new THREE.Group();
+      if (mode === "Science" || mode === "Chemistry" || mode === "Physics") {
+        // 3D Interactive Atom Model
+        const nucleus = new THREE.Mesh(
+          new THREE.SphereGeometry(0.5, 32, 32),
+          new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.25, metalness: 0.4 })
+        );
+        group.add(nucleus);
+        [0, Math.PI / 3, -Math.PI / 3].forEach((rot, idx) => {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.45, 0.03, 16, 80),
+            new THREE.MeshBasicMaterial({ color: [0x38bdf8, 0xf472b6, 0x34d399][idx] })
+          );
+          ring.rotation.x = Math.PI / 2.5;
+          ring.rotation.y = rot;
+          group.add(ring);
+        });
+      } else {
+        // 3D Interactive Geometric Solid
+        const geo = new THREE.IcosahedronGeometry(1.3, 0);
+        const solid = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x6366f1, transparent: true, opacity: 0.75, flatShading: true }));
+        const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true }));
+        group.add(solid, wire);
+      }
+      scene.add(group);
+
+      let dragging = false, px = 0, py = 0, animId;
+      const start = (x, y) => { dragging = true; px = x; py = y; };
+      const move = (x, y) => {
+        if (!dragging) return;
+        group.rotation.y += (x - px) * 0.012;
+        group.rotation.x += (y - py) * 0.012;
+        px = x; py = y;
+      };
+      const end = () => { dragging = false; };
+
+      renderer.domElement.addEventListener("mousedown", e => start(e.clientX, e.clientY));
+      window.addEventListener("mousemove", e => move(e.clientX, e.clientY));
+      window.addEventListener("mouseup", end);
+      renderer.domElement.addEventListener("touchstart", e => start(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      renderer.domElement.addEventListener("touchmove", e => move(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      renderer.domElement.addEventListener("touchend", end);
+
+      function animate() {
+        animId = requestAnimationFrame(animate);
+        if (!dragging) { group.rotation.y += 0.008; group.rotation.x += 0.004; }
+        renderer.render(scene, camera);
+      }
+      animate();
+      threeCleanup = () => { cancelAnimationFrame(animId); renderer.dispose(); };
+    }
+
+    // ---------- 7. MAIN PAGE RENDERER ----------
+    function render() {
+      updatePendingBadge();
+      const app = document.getElementById("app");
+      const navBar = document.getElementById("nav-bar");
+      const bc = document.getElementById("breadcrumb");
+
+      if (state.view === "home") {
+        navBar.classList.add("hidden");
+        app.innerHTML = `
+          <section class="text-center mb-8 pt-2">
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 mb-3">
+              ✨ Visual NCERT Solutions with Interactive 3D
+            </span>
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Choose Your Class</h1>
+            <p class="text-slate-300 mt-2 text-sm sm:text-base">Step-by-step official NCERT solutions with headings, examples & 3D models.</p>
+          </section>
+
+          <div class="space-y-4">
+            ${CLASSES.map(c => `
+              <button onclick="openClass(${c.id})" class="w-full text-left glass card-hover rounded-2xl p-4 sm:p-5 bg-gradient-to-r ${c.accent} flex items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="shrink-0">${classSVGs[c.id]}</div>
+                  <div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-white">${c.label}</div>
+                    <div class="text-xs sm:text-sm text-slate-300 mb-2">${c.tag}</div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${c.subjects.map(s => `<span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/10 text-indigo-100 border border-white/10">${s}</span>`).join("")}
+                    </div>
+                  </div>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-lg text-white shrink-0">›</div>
+              </button>
+            `).join("")}
+          </div>
+
+          <section class="mt-10 grid sm:grid-cols-2 gap-4">
+            <div class="glass rounded-2xl p-5 border-dashed border-amber-400/30">
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">Coming Soon</div>
+              <div class="text-lg font-bold text-white">Arts Stream (Class 11th & 12th)</div>
+              <p class="text-xs text-slate-300 mt-1">History, Political Science, Geography & Sociology NCERT solutions.</p>
+            </div>
+            <div class="glass rounded-2xl p-5 border-dashed border-cyan-400/30">
+              <div class="text-xs font-bold uppercase tracking-wider text-cyan-300 mb-1">Coming Soon</div>
+              <div class="text-lg font-bold text-white">IGNOU Masters & Degree Hub</div>
+              <p class="text-xs text-slate-300 mt-1">MA History (MAHI), MLIS & BLIS structured study notes and solved guides.</p>
+            </div>
+          </section>
+        `;
+        return;
+      }
+      const cls = CLASSES.find(c => c.id === state.classId);
+      navBar.classList.remove("hidden");
+
+      if (state.view === "subjects") {
+        bc.textContent = cls.label;
+        app.innerHTML = `
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">${cls.label} — Select Subject</h2>
+          <p class="text-slate-300 text-sm mb-6">Pick a subject to open its NCERT chapters.</p>
+          <div class="grid sm:grid-cols-2 gap-4">
+            ${cls.subjects.map(sub => `
+              <button onclick="openSubject('${sub}')" class="glass card-hover rounded-2xl p-5 text-left flex items-center justify-between gap-4">
+                <div>
+                  <div class="text-xl font-bold text-white">${sub}</div>
+                  <div class="text-xs text-indigo-300 mt-1">Official NCERT Chapters →</div>
+                </div>
+                <div class="shrink-0">${subjectSVGs[sub] || subjectSVGs.Science}</div>
+              </button>
+            `).join("")}
+          </div>
+        `;
+        return;
+      }
+
+      const listKey = `${cls.id}-${state.subject}`;
+      const chapters = CHAPTER_LISTS[listKey] || [];
+
+      if (state.view === "chapters") {
+        bc.textContent = `${cls.label} › ${state.subject}`;
+        app.innerHTML = `
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">${cls.label} ${state.subject}</h2>
+          <p class="text-slate-300 text-sm mb-6">Select a chapter to view exercise-wise NCERT solutions & 3D visuals.</p>
+          ${chapters.length ? `
+            <div class="space-y-3">
+              ${chapters.map((ch, idx) => {
+                const chKey = `${listKey}-ch${idx + 1}`;
+                const hasData = !!window.NCERT_CHAPTERS[chKey];
+                return `
+                  <button onclick="openChapter(${idx})" class="w-full glass card-hover rounded-2xl p-4 flex items-center justify-between gap-4 text-left">
+                    <div class="flex items-center gap-3.5">
+                      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center font-extrabold text-white shrink-0">
+                        ${idx + 1}
+                      </div>
+                      <div>
+                        <div class="font-bold text-white text-base sm:text-lg">Chapter ${idx + 1}: ${ch}</div>
+                        <div class="text-xs ${hasData ? "text-emerald-300" : "text-slate-400"}">
+                          ${hasData ? "✓ Complete NCERT Solutions + 3D Live" : "Ready for official NCERT chapter file"}
+                        </div>
+                      </div>
+                    </div>
+                    <span class="text-slate-300 text-lg">›</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            <div class="glass rounded-2xl p-6 text-center space-y-2">
+              <div class="text-lg font-bold text-white">${cls.label} ${state.subject} Chapters Coming Soon</div>
+              <p class="text-sm text-slate-300">We add chapters strictly from official NCERT textbooks so every question and exercise matches 100%.</p>
+            </div>
+          `}
+        `;
+        return;
+      }
+      if (state.view === "chapter") {
+        const chNum = state.chapterIndex + 1;
+        const chName = chapters[state.chapterIndex];
+        const chKey = `${listKey}-ch${chNum}`;
+        const chData = window.NCERT_CHAPTERS[chKey];
+        const approvedReviews = getReviews().filter(r => r.chapterKey === chKey && r.status === "Approved");
+        const avgStars = approvedReviews.length
+          ? (approvedReviews.reduce((a, b) => a + b.stars, 0) / approvedReviews.length).toFixed(1)
+          : null;
+
+        bc.textContent = `${cls.label} › ${state.subject} › Ch ${chNum}`;
+        app.innerHTML = `
+          <div class="glass rounded-2xl p-5 sm:p-6 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200">${cls.label} • ${state.subject}</span>
+              ${avgStars ? `<span class="text-xs font-bold text-amber-300">★ ${avgStars} (${approvedReviews.length} reviews)</span>` : ""}
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Chapter ${chNum}: ${chName}</h1>
+          </div>
+
+          <!-- Interactive 3D Visual Area -->
+          <div class="glass rounded-2xl p-4 mb-6">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-cyan-300">Interactive 3D Visual Lab</span>
+              <span class="text-[11px] text-slate-400">Drag with finger/mouse to rotate</span>
+            </div>
+            <div id="three-box" class="w-full h-56 rounded-xl bg-slate-950/60 border border-white/10"></div>
+          </div>
+
+          <!-- Exercise Solutions Container -->
+          <div class="space-y-4 mb-8">
+            ${chData ? chData.html : `
+              <div class="glass rounded-2xl p-6 border-indigo-400/30 text-center space-y-2">
+                <div class="text-lg font-bold text-white">Official NCERT Exercises Ready to Load</div>
+                <p class="text-sm text-slate-300">To guarantee 100% accuracy, every exercise and step-by-step solution for <strong>${chName}</strong> will be imported directly from the official NCERT PDF in the next step.</p>
+              </div>
+            `}
+          </div>
+
+          <!-- Chapter-End 5-Star Rating & Suggestion Box -->
+          <section class="glass rounded-2xl p-5 sm:p-6 border border-indigo-400/25 space-y-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Rate This Chapter & Share Your Ideas</h3>
+              <p class="text-xs text-slate-300 mt-0.5">How helpful were the solutions and visuals? Your feedback helps make this chapter better.</p>
+            </div>
+
+            <div>
+              <div class="flex items-center gap-2 text-3xl">
+                ${[1, 2, 3, 4, 5].map(n => `<button type="button" id="star-${n}" onclick="setStar(${n})" class="star-btn text-slate-600">★</button>`).join("")}
+              </div>
+              <div id="star-label" class="text-xs text-amber-300 mt-1 h-4">Tap a star (1 = Worst, 5 = Best)</div>
+            </div>
+
+            <div>
+              <div class="text-xs font-semibold text-slate-200 mb-2">How can we improve this chapter? (Optional)</div>
+              <div class="flex flex-wrap gap-2">
+                ${["More 3D visuals", "Simpler steps", "Add extra examples", "Found a mistake", "Loved it!"].map(tag => `
+                  <button type="button" onclick="toggleTag(this, '${tag}')" class="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-slate-300 hover:bg-white/10">${tag}</button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <input id="rev-name" type="text" placeholder="Your Name (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400" />
+              <textarea id="rev-text" rows="3" placeholder="Write your review, ideas, or suggestions for this chapter..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400"></textarea>
+              <button onclick="submitReview('${chKey}', '${cls.label} ${state.subject} — Ch ${chNum}: ${chName.replace(/'/g, "")}')" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:opacity-95 text-white font-bold text-sm shadow-lg">
+                Submit Rating & Review
+              </button>
+              <div id="review-msg" class="hidden text-xs text-emerald-300 font-medium">
+                ✓ Thank you! Your review was sent privately and will appear publicly once approved.
+              </div>
+            </div>
+
+            ${approvedReviews.length ? `
+              <div class="pt-4 border-t border-white/10 space-y-3">
+                <div class="text-sm font-bold text-white">Approved Learner Reviews</div>
+                ${approvedReviews.map(r => `
+                  <div class="p-3 rounded-xl bg-white/5 border border-white/10 text-sm">
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-white">${r.name}</span>
+                      <span class="text-amber-400 text-xs">${"★".repeat(r.stars)}</span>
+                    </div>
+                    ${r.tags.length ? `<div class="text-[11px] text-cyan-300 mt-1">${r.tags.join(" • ")}</div>` : ""}
+                    ${r.comment ? `<p class="text-slate-300 text-xs mt-1">${r.comment}</p>` : ""}
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+          </section>
+        `;
+        mount3D("three-box", state.subject);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
