@@ -77,6 +77,22 @@
       }[m]));
     }
 
+    function getLocalMyReviews() {
+      try {
+        return JSON.parse(localStorage.getItem("ncert3d_my_reviews") || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalMyReview(rev) {
+      try {
+        const list = getLocalMyReviews();
+        list.unshift(rev);
+        localStorage.setItem("ncert3d_my_reviews", JSON.stringify(list.slice(0, 50)));
+      } catch {}
+    }
+
     // ---------- 1. INTERACTIVE FLOATING LEARNING BACKGROUND ----------
     (function initCanvas() {
       const canvas = document.getElementById("bg-canvas");
@@ -267,23 +283,24 @@
       const msg = document.getElementById("review-msg");
       const name = (document.getElementById("rev-name").value || "Student").trim();
       const comment = (document.getElementById("rev-text").value || "").trim();
+      const stars = state.selectedStar;
+      const tags = [...state.selectedTags];
 
       btn.disabled = true;
-      btn.textContent = "Sending...";
+      btn.textContent = "Submitting...";
       msg.classList.add("hidden");
 
       try {
         await fetch(REVIEW_API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            chapterKey, chapterTitle, name,
-            stars: state.selectedStar,
-            tags: state.selectedTags,
-            comment
-          })
+          body: JSON.stringify({ chapterKey, chapterTitle, name, stars, tags, comment })
         });
-        msg.textContent = "✓ Thank you! Your rating & feedback were sent privately and will appear publicly once approved.";
+
+        const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+        saveLocalMyReview({ chapterKey, chapterTitle, name, stars, tags, comment, date: today });
+
+        msg.textContent = "✓ Review submitted! Thank you for your feedback.";
         msg.className = "text-xs text-emerald-300 font-medium";
         document.getElementById("rev-text").value = "";
         document.getElementById("rev-name").value = "";
@@ -298,8 +315,9 @@
           b.classList.remove("bg-indigo-500", "text-white", "border-indigo-400");
           b.classList.add("bg-white/5", "text-slate-300", "border-white/15");
         });
+        renderReviewsSection();
       } catch (err) {
-        msg.textContent = "Could not send right now. Please check your internet and try again.";
+        msg.textContent = "Could not submit right now. Please check your internet and try again.";
         msg.className = "text-xs text-rose-300 font-medium";
       } finally {
         btn.disabled = false;
@@ -307,12 +325,19 @@
       }
     }
 
+    function reviewSig(r) {
+      return `${String(r.name || "").trim().toLowerCase()}|${Number(r.stars || 0)}|${String(r.comment || "").trim().toLowerCase()}`;
+    }
+
     function renderReviewsSection() {
       const box = document.getElementById("public-reviews-box");
       const badge = document.getElementById("chapter-rating-badge");
       if (!box) return;
       const chKey = `${state.classId}-${state.subject}-ch${state.chapterIndex + 1}`;
-      const list = approvedReviews.filter(r => r.chapterKey === chKey);
+      const serverList = approvedReviews.filter(r => r.chapterKey === chKey);
+      const serverSigs = new Set(serverList.map(reviewSig));
+      const myLocalOnly = getLocalMyReviews().filter(r => r.chapterKey === chKey && !serverSigs.has(reviewSig(r)));
+      const list = [...myLocalOnly, ...serverList];
 
       if (badge) {
         if (list.length) {
@@ -326,7 +351,7 @@
 
       if (!list.length) {
         box.innerHTML = reviewsLoaded
-          ? `<p class="text-xs text-slate-400">No approved reviews for this chapter yet. Be the first to rate it!</p>`
+          ? `<p class="text-xs text-slate-400">No reviews for this chapter yet. Be the first to rate it!</p>`
           : `<p class="text-xs text-slate-400">Loading learner reviews...</p>`;
         return;
       }
@@ -461,7 +486,7 @@
           </section>
         `;
         return;
-        }
+      }
 
       const cls = CLASSES.find(c => c.id === state.classId);
       navBar.classList.remove("hidden");
@@ -571,7 +596,7 @@
             </div>
 
             <div>
-            <div class="text-xs font-semibold text-slate-200 mb-2">How can we improve this chapter? (Optional)</div>
+              <div class="text-xs font-semibold text-slate-200 mb-2">How can we improve this chapter? (Optional)</div>
               <div class="flex flex-wrap gap-2">
                 ${["More 3D visuals", "Simpler steps", "Add extra examples", "Found a mistake", "Loved it!"].map(tag => `
                   <button type="button" onclick="toggleTag(this, '${tag}')" class="tag-chip text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-slate-300 hover:bg-white/10">${tag}</button>
@@ -589,7 +614,7 @@
             </div>
 
             <div class="pt-4 border-t border-white/10 space-y-3">
-              <div class="text-sm font-bold text-white">Approved Learner Reviews</div>
+              <div class="text-sm font-bold text-white">Learner Reviews</div>
               <div id="public-reviews-box" class="space-y-2.5"></div>
             </div>
           </section>
